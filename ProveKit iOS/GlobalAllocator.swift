@@ -15,17 +15,20 @@ import os.log
 private var globalAllocationSizes: [UnsafeMutableRawPointer: Int] = [:]
 private let globalAllocationLock = NSLock()
 
-/// Custom allocation function called by Rust global allocator
-@_cdecl("my_alloc")
-func my_alloc(size: Int, align: Int) -> UnsafeMutableRawPointer? {
+// MARK: - ProveKit FFI Custom Allocator Functions
+// These functions are called by the ProveKit FFI library
+
+/// Custom allocation function for ProveKit FFI
+@_cdecl("provekit_alloc")
+func provekit_alloc(size: Int, align: Int) -> UnsafeMutableRawPointer? {
     // Use ProveKit's hybrid memory manager if available, otherwise use system malloc
     let ptr: UnsafeMutableRawPointer?
     
     if ProveKit.shared.isInitialized {
         ptr = ProveKit.shared.customAlloc(size: size)
     } else {
-        // During early initialization, use system malloc
-        ptr = malloc(size)
+        // During early initialization, use system malloc with proper alignment
+        ptr = aligned_alloc(align, size)
     }
     
     // Track allocation size for deallocation
@@ -38,18 +41,18 @@ func my_alloc(size: Int, align: Int) -> UnsafeMutableRawPointer? {
     return ptr
 }
 
-/// Custom deallocation function called by Rust global allocator
-@_cdecl("my_free")
-func my_free(ptr: UnsafeMutableRawPointer?, size: Int, align: Int) {
+/// Custom deallocation function for ProveKit FFI
+@_cdecl("provekit_free")
+func provekit_free(ptr: UnsafeMutableRawPointer?) {
     guard let ptr = ptr else { return }
     
     // Get tracked size for proper deallocation
     globalAllocationLock.lock()
-    let trackedSize = globalAllocationSizes.removeValue(forKey: ptr) ?? size
+    let trackedSize = globalAllocationSizes.removeValue(forKey: ptr)
     globalAllocationLock.unlock()
     
-    if ProveKit.shared.isInitialized {
-        ProveKit.shared.customDealloc(ptr: ptr, size: trackedSize)
+    if let size = trackedSize, ProveKit.shared.isInitialized {
+        ProveKit.shared.customDealloc(ptr: ptr, size: size)
     } else {
         // During shutdown or early initialization, use system free
         free(ptr)

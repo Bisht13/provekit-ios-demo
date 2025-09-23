@@ -80,11 +80,11 @@ class ProveKit: ObservableObject {
         
         // CRITICAL: iOS will jetsam if we ACCESS more than ~1.8GB RAM total
         let currentRAMMemory = memoryManager.getCurrentRAMUsage()
-        let ramBudget = Int(1.8 * 1024 * 1024 * 1024) // 1.8GB RAM budget - just under iOS jetsam limit
+        let ramBudget = Int(5.5 * 1024 * 1024 * 1024) // 1.8GB RAM budget - just under iOS jetsam limit
         let remainingRAM = ramBudget - currentRAMMemory
         
                // Allow larger single allocations for proof generation, but force them to file-backed storage
-               let maxRAMAllocation = Int(1024 * 1024 * 1024) // 1GB max for RAM allocation
+               let maxRAMAllocation = Int(2 * 1024 * 1024 * 1024) // 1GB max for RAM allocation
                let maxTotalAllocation = Int(11 * 1024 * 1024 * 1024) // 11GB absolute max
                
                if size > maxTotalAllocation {
@@ -99,7 +99,7 @@ class ProveKit: ObservableObject {
         // 4. Less than 200MB RAM remaining (safety margin)
         let isLargeAllocation = size > maxRAMAllocation
         let wouldExceedRAMBudget = size > remainingRAM
-        let isVeryLargeAllocation = size > (512 * 1024 * 1024)
+        let isVeryLargeAllocation = size > (1024 * 1024 * 1024)
         let lowRAMRemaining = remainingRAM < (200 * 1024 * 1024)
         
         let forceFileBacked = isLargeAllocation || wouldExceedRAMBudget || isVeryLargeAllocation || lowRAMRemaining
@@ -226,7 +226,7 @@ class ProveKit: ObservableObject {
         }
         
         // CRITICAL: Refuse reallocation to sizes larger than 1.5GB
-        let maxAllowedSize = Int(1.5 * 1024 * 1024 * 1024) // 1.5GB hard limit
+        let maxAllowedSize = Int(2 * 1024 * 1024 * 1024) // 1.5GB hard limit
         
         if newSize > maxAllowedSize {
             logger.error("FFI requested reallocation to \(newSize / 1024 / 1024)MB - REFUSING (exceeds 1.5GB limit)")
@@ -238,7 +238,7 @@ class ProveKit: ObservableObject {
         if newSize > oldSize * 2 && newSize > 512 * 1024 * 1024 { // 512MB threshold for growth limiting
             logger.warning("FFI requesting aggressive growth: \(oldSize / 1024 / 1024)MB → \(newSize / 1024 / 1024)MB - limiting growth")
             // Limit growth to 2x or 1GB, whichever is smaller
-            let limitedSize = min(oldSize * 2, Int(1024 * 1024 * 1024))
+            let limitedSize = min(oldSize * 2, Int(2 * 1024 * 1024 * 1024))
             logger.info("Limiting reallocation to: \(limitedSize / 1024 / 1024)MB")
             return customRealloc(ptr: ptr, oldSize: oldSize, newSize: limitedSize)
         }
@@ -246,7 +246,7 @@ class ProveKit: ObservableObject {
         // Check current total memory usage
         let currentMemory = memoryManager.getCurrentSystemMemoryUsage()
         let projectedMemory = currentMemory + newSize - oldSize // Net change
-        let dangerZone = Int(1.8 * 1024 * 1024 * 1024) // 1.8GB total limit (consistent)
+        let dangerZone = Int(5 * 1024 * 1024 * 1024) // 1.8GB total limit (consistent)
         
         if projectedMemory > dangerZone {
             logger.error("FFI reallocation would exceed safe memory limit")

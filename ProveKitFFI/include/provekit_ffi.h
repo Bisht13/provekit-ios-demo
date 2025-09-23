@@ -2,6 +2,7 @@
 
 #include <stdint.h>
 #include <stddef.h>
+#include <stdbool.h>
 
 #ifdef __cplusplus
 extern "C"
@@ -18,14 +19,25 @@ extern "C"
         size_t len;
     } PKBuf;
 
-    // Note: To use custom memory allocation (e.g., mmap), you need to provide
-    // these functions at link time in your Swift code:
+    // Note: To use custom memory allocation, you need to provide these functions
+    // at link time in your host application:
     //
-    // @_cdecl("my_alloc")
-    // func my_alloc(size: Int, align: Int) -> UnsafeMutableRawPointer?
+    // C/C++:
+    //   void* provekit_alloc(size_t size, size_t align);
+    //   void provekit_free(void* ptr);
     //
-    // @_cdecl("my_free")
-    // func my_free(ptr: UnsafeMutableRawPointer?)
+    // Swift:
+    //   @_cdecl("provekit_alloc")
+    //   func provekit_alloc(size: Int, align: Int) -> UnsafeMutableRawPointer?
+    //   @_cdecl("provekit_free")
+    //   func provekit_free(ptr: UnsafeMutableRawPointer?)
+    //
+    // Kotlin/JNI:
+    //   external fun provekit_alloc(size: Long, align: Long): Long
+    //   external fun provekit_free(ptr: Long)
+    //
+    // The host application can implement custom memory management strategies
+    // such as memory pools, mmap, or platform-specific allocators.
 
     /// Error codes returned by ProveKit functions
     typedef enum
@@ -54,14 +66,6 @@ extern "C"
     ///
     /// @return PK_SUCCESS on success
     int pk_init(void);
-
-    /// Prove a Noir program and return the proof as bytes in memory.
-    ///
-    /// @param scheme_path Path to the prepared proof scheme (.nps file)
-    /// @param input_path Path to the witness/input values (.toml file)
-    /// @param out_buf Output buffer to store the proof bytes (must be freed with pk_free_buf)
-    /// @return PK_SUCCESS on success, or an appropriate error code on failure
-    int pk_prove_to_memory(const char *scheme_path, const char *input_path, PKBuf *out_buf);
 
     /// Prove a Noir program and write the proof to a file.
     ///
@@ -92,16 +96,6 @@ extern "C"
     ///         or NULL if no error occurred. The returned string is static and
     ///         does not need to be freed.
     const char *pk_last_error(void);
-
-    /// Get statistics about active chunked allocations (for debugging).
-    ///
-    /// For allocations larger than 512MB, the allocator breaks them into smaller chunks.
-    /// This function returns information about these chunked allocations.
-    ///
-    /// @param num_allocations Pointer to store the number of active chunked allocations
-    /// @param total_memory Pointer to store the total memory used by chunked allocations
-    /// @return PK_SUCCESS on success, or PK_INVALID_INPUT if parameters are null
-    int pk_get_chunked_alloc_stats(size_t *num_allocations, size_t *total_memory);
 
 #ifdef __cplusplus
 }

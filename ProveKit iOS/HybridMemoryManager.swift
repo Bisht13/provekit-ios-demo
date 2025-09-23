@@ -13,7 +13,7 @@ class HybridMemoryManager {
     private let logger = Logger(subsystem: "ProveKit", category: "MemoryMapping")
     
     // Memory thresholds - allow RAM up to 1.8GB before switching to disk
-    private let ramThresholdBytes: Int = Int(1.8 * 1024 * 1024 * 1024) // 1.8GB - just under iOS jetsam limit
+    private let ramThresholdBytes: Int = Int(5.5 * 1024 * 1024 * 1024) // 1.8GB - just under iOS jetsam limit
     private let safetyMarginBytes: Int = Int(0.1 * 1024 * 1024 * 1024) // 100MB safety margin
     
     enum BufferType {
@@ -107,7 +107,7 @@ class HybridMemoryManager {
     /// Check if we're approaching dangerous memory levels
     func isMemoryPressureHigh() -> Bool {
         let currentMemory = getCurrentSystemMemoryUsage()
-        let dangerThreshold = Int(1.6 * 1024 * 1024 * 1024) // 1.6GB danger zone (approaching 1.8GB limit)
+        let dangerThreshold = Int(5 * 1024 * 1024 * 1024) // 1.6GB danger zone (approaching 1.8GB limit)
         
         if currentMemory > dangerThreshold {
             logger.warning("High memory pressure detected: \(currentMemory / 1024 / 1024)MB")
@@ -143,7 +143,7 @@ class HybridMemoryManager {
         }
         
         // CRITICAL: Never attempt RAM allocation > 1GB to prevent hangs
-        let maxRAMAllocation = Int(1024 * 1024 * 1024) // 1GB max per RAM allocation
+        let maxRAMAllocation = Int(2 * 1024 * 1024 * 1024) // 1GB max per RAM allocation
         
         // Decision logic: Use RAM if we're under threshold AND size is reasonable
         if projectedRAMMemory < (ramThresholdBytes - safetyMarginBytes) && size <= maxRAMAllocation {
@@ -217,7 +217,7 @@ class HybridMemoryManager {
         logger.info("Attempting to create file-backed buffer: \(size / 1024 / 1024)MB")
         
         // CRITICAL: Refuse extremely large file-backed allocations that will hang iOS
-        let maxFileBackedSize = Int(4 * 1024 * 1024 * 1024) // 4GB max for file-backed
+        let maxFileBackedSize = Int(5 * 1024 * 1024 * 1024) // 4GB max for file-backed
         if size > maxFileBackedSize {
             logger.error("Refusing file-backed allocation > 4GB: \(size / 1024 / 1024)MB")
             throw NSError(domain: "MemoryMapping", code: Int(ENOMEM), userInfo: [NSLocalizedDescriptionKey: "File-backed allocation too large: \(size / 1024 / 1024)MB"])
