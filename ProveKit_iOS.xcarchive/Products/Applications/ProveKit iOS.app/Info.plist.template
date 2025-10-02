@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+    <!-- Add these entries to your existing Info.plist -->
+    <key>UTImportedTypeDeclarations</key>
+    <array>
+        <dict>
+            <key>UTTypeIdentifier</key>
+            <string>com.provekit.nps</string>
+            <key>UTTypeDescription</key>
+            <string>ProveKit Scheme</string>
+            <key>UTTypeConformsTo</key>
+            <array>
+                <string>public.data</string>
+            </array>
+            <key>UTTypeTagSpecification</key>
+            <dict>
+                <key>public.filename-extension</key>
+                <array>
+                    <string>nps</string>
+                </array>
+            </dict>
+        </dict>
+    </array>
+    
+    <!-- NFC Capabilities for Passport Reading -->
+    <key>NFCReaderUsageDescription</key>
+    <string>This app needs NFC access to read passport data for verification purposes.</string>
+    
+    <key>com.apple.developer.nfc.readersession.formats</key>
+    <array>
+        <string>TAG</string>
+    </array>
+</dict>
+</plist>

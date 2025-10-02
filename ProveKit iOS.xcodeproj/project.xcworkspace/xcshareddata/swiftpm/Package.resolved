@@ -1,0 +1,24 @@
+{
+  "originHash" : "7fedeb8aefdb36cef0a676d737a8919f8a72fa0f53e8c9396a70f1ca652a0807",
+  "pins" : [
+    {
+      "identity" : "nfcpassportreader",
+      "kind" : "remoteSourceControl",
+      "location" : "https://github.com/AndyQ/NFCPassportReader.git",
+      "state" : {
+        "revision" : "4a29a9b954c8ea0d4d35b96af6fe1849258b31e1",
+        "version" : "2.2.0"
+      }
+    },
+    {
+      "identity" : "openssl",
+      "kind" : "remoteSourceControl",
+      "location" : "https://github.com/krzyzanowskim/OpenSSL.git",
+      "state" : {
+        "revision" : "623c84da314e85363236507ca38a4bde65df21c3",
+        "version" : "3.3.3001"
+      }
+    }
+  ],
+  "version" : 3
+}

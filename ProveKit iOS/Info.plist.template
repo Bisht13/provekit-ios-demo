@@ -23,5 +23,14 @@
             </dict>
         </dict>
     </array>
+    
+    <!-- NFC Capabilities for Passport Reading -->
+    <key>NFCReaderUsageDescription</key>
+    <string>This app needs NFC access to read passport data for verification purposes.</string>
+    
+    <key>com.apple.developer.nfc.readersession.formats</key>
+    <array>
+        <string>TAG</string>
+    </array>
 </dict>
 </plist>

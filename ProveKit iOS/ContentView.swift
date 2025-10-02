@@ -8,10 +8,12 @@
 import SwiftUI
 import Foundation
 import UniformTypeIdentifiers
+import NFCPassportReader  
 
 // MARK: - Main App View
 struct ProveKitDemoApp: View {
     @StateObject private var proveKit = ProveKit.shared
+    @StateObject private var passportReader = PassportNFCRawReader()
     @State private var selectedScheme: BundledScheme?
     @State private var selectedInput: BundledInput?
     @State private var proofResult: Data?
@@ -24,6 +26,10 @@ struct ProveKitDemoApp: View {
     @State private var documentToExport: ProofDocument?
     @State private var showingShareSheet = false
     @State private var shareItems: [Any] = []
+    
+    // Passport NFC scanning states
+    @State private var mrzKey = ""
+    @State private var showingPassportResults = false
     
     var body: some View {
         NavigationView {
@@ -143,6 +149,138 @@ struct ProveKitDemoApp: View {
                         .cornerRadius(12)
                     }
                     .disabled(!canGenerateProof || isProving)
+                    
+                    // Passport NFC Scanning Section
+                    VStack(alignment: .leading, spacing: 15) {
+                        Text("Passport NFC Data Extraction")
+                            .font(.headline)
+                        
+                        Text("Extract raw DG1 and SOD data arrays from passport NFC chip")
+                            .font(.subheadline)
+                            .foregroundColor(.secondary)
+                        
+                        // MRZ Key Input
+                        VStack(alignment: .leading, spacing: 8) {
+                            Text("MRZ Key (for BAC)")
+                                .font(.subheadline)
+                                .fontWeight(.medium)
+                            
+                            TextField("Enter MRZ key (e.g., 12345678898012772508315)", text: $mrzKey)
+                                .textFieldStyle(RoundedBorderTextFieldStyle())
+                                .font(.system(.body, design: .monospaced))
+                            
+                            Text("MRZ key = PassportNumber + DOB + ExpiryDate")
+                                .font(.caption)
+                                .foregroundColor(.secondary)
+                        }
+                        
+                        // Scan Button
+                        Button(action: scanPassportNFC) {
+                            HStack {
+                                if passportReader.isScanning {
+                                    ProgressView()
+                                        .scaleEffect(0.8)
+                                } else {
+                                    Image(systemName: "wave.3.right.circle.fill")
+                                }
+                                Text(passportReader.isScanning ? "Scanning Passport..." : "Scan Passport NFC")
+                                    .fontWeight(.semibold)
+                            }
+                            .foregroundColor(.white)
+                            .frame(maxWidth: .infinity)
+                            .padding()
+                            .background(canScanPassport ? Color.purple : Color.gray)
+                            .cornerRadius(12)
+                        }
+                        .disabled(!canScanPassport || passportReader.isScanning)
+                        
+                        // Display Raw Data Arrays
+                        if let dg1Data = passportReader.dg1DataArray {
+                            VStack(alignment: .leading, spacing: 8) {
+                                HStack {
+                                    Image(systemName: "checkmark.circle.fill")
+                                        .foregroundColor(.green)
+                                    Text("DG1 Data Array Extracted")
+                                        .font(.subheadline)
+                                        .fontWeight(.medium)
+                                }
+                                
+                                ScrollView {
+                                    Text("[\(dg1Data.map { String($0) }.joined(separator: ", "))]")
+                                        .font(.system(.caption, design: .monospaced))
+                                        .padding()
+                                        .background(Color(.systemGray6))
+                                        .cornerRadius(8)
+                                        .frame(maxWidth: .infinity, alignment: .leading)
+                                }
+                                .frame(maxHeight: 80)
+                            }
+                            .padding()
+                            .background(Color.blue.opacity(0.1))
+                            .cornerRadius(8)
+                        }
+                        
+                        if let sodData = passportReader.sodDataArray {
+                            VStack(alignment: .leading, spacing: 8) {
+                                HStack {
+                                    Image(systemName: "checkmark.circle.fill")
+                                        .foregroundColor(.green)
+                                    Text("SOD Data Array Extracted")
+                                        .font(.subheadline)
+                                        .fontWeight(.medium)
+                                }
+                                
+                                ScrollView {
+                                    Text("[\(sodData.map { String($0) }.joined(separator: ", "))]")
+                                        .font(.system(.caption, design: .monospaced))
+                                        .padding()
+                                        .background(Color(.systemGray6))
+                                        .cornerRadius(8)
+                                        .frame(maxWidth: .infinity, alignment: .leading)
+                                }
+                                .frame(maxHeight: 80)
+                            }
+                            .padding()
+                            .background(Color.green.opacity(0.1))
+                            .cornerRadius(8)
+                        }
+                        
+                        // Show error if scan failed
+                        if let errorMessage = passportReader.errorMessage {
+                            VStack(alignment: .leading, spacing: 8) {
+                                HStack {
+                                    Image(systemName: "exclamationmark.triangle.fill")
+                                        .foregroundColor(.red)
+                                    Text("Scan Failed")
+                                        .font(.subheadline)
+                                        .fontWeight(.medium)
+                                }
+                                
+                                Text(errorMessage)
+                                    .font(.caption)
+                                    .foregroundColor(.secondary)
+                            }
+                            .padding()
+                            .background(Color.red.opacity(0.1))
+                            .cornerRadius(8)
+                        }
+                        
+                        // View Details Button
+                        if passportReader.dg1DataArray != nil || passportReader.sodDataArray != nil {
+                            Button("View Detailed Results") {
+                                showingPassportResults = true
+                            }
+                            .frame(maxWidth: .infinity)
+                            .padding()
+                            .background(Color.purple)
+                            .foregroundColor(.white)
+                            .cornerRadius(12)
+                        }
+                    }
+                    .padding()
+                    .background(Color(.systemBackground))
+                    .cornerRadius(12)
+                    .shadow(radius: 2)
                     
                     // Current Selection Summary
                     if let scheme = selectedScheme, selectedInput != nil {
@@ -291,6 +429,7 @@ struct ProveKitDemoApp: View {
         }
         .onAppear {
             initializeProveKit()
+            setupPassportLogListener()
         }
         .alert("Error", isPresented: $showingError) {
             Button("OK") { }
@@ -317,10 +456,23 @@ struct ProveKitDemoApp: View {
         .sheet(isPresented: $showingShareSheet) {
             ActivityViewController(activityItems: shareItems)
         }
+        .sheet(isPresented: $showingPassportResults) {
+            if passportReader.dg1DataArray != nil || passportReader.sodDataArray != nil {
+                PassportResultsView(
+                    dg1Data: passportReader.dg1DataArray,
+                    sodData: passportReader.sodDataArray,
+                    timestamp: passportReader.scanTimestamp
+                )
+            }
+        }
     }
     
     private var canGenerateProof: Bool {
         proveKit.isInitialized && selectedScheme != nil && selectedInput != nil
+    }
+    
+    private var canScanPassport: Bool {
+        !mrzKey.isEmpty && mrzKey.count >= 20
     }
     
     private func initializeProveKit() {
@@ -428,6 +580,25 @@ struct ProveKitDemoApp: View {
             addLog("📤 Opening share sheet for \(filename)")
         } catch {
             showError("Failed to prepare file for sharing: \(error.localizedDescription)")
+        }
+    }
+    
+    private func scanPassportNFC() {
+        guard !mrzKey.isEmpty else { return }
+        
+        addLog("🛂 Starting passport NFC scan with MRZ key")
+        passportReader.readPassportData(mrzKey: mrzKey)
+    }
+    
+    private func setupPassportLogListener() {
+        NotificationCenter.default.addObserver(
+            forName: NSNotification.Name("PassportNFCLog"),
+            object: nil,
+            queue: .main
+        ) { notification in
+            if let message = notification.userInfo?["message"] as? String {
+                addLog(message)
+            }
         }
     }
     
@@ -750,6 +921,135 @@ struct ProofDocument: FileDocument {
     
     func fileWrapper(configuration: WriteConfiguration) throws -> FileWrapper {
         return FileWrapper(regularFileWithContents: data)
+    }
+}
+
+// MARK: - Passport Results View
+struct PassportResultsView: View {
+    let dg1Data: [UInt8]?
+    let sodData: [UInt8]?
+    let timestamp: Date?
+    @Environment(\.dismiss) private var dismiss
+    
+    var body: some View {
+        NavigationView {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 20) {
+                    // Scan Info
+                    VStack(alignment: .leading, spacing: 10) {
+                        Text("Passport NFC Scan Results")
+                            .font(.headline)
+                        
+                        if let timestamp = timestamp {
+                            InfoRow(label: "Scan Time", value: DateFormatter.fullFormatter.string(from: timestamp))
+                        }
+                        InfoRow(label: "Authentication", value: "BAC (Basic Access Control)")
+                    }
+                    
+                    // DG1 Raw Data
+                    if let dg1Data = dg1Data {
+                        VStack(alignment: .leading, spacing: 10) {
+                            Text("DG1 Raw Data Array")
+                                .font(.headline)
+                            
+                            InfoRow(label: "Data Type", value: "Machine Readable Zone (MRZ)")
+                            InfoRow(label: "Array Length", value: "\(dg1Data.count) bytes")
+                            
+                            VStack(alignment: .leading, spacing: 5) {
+                                Text("Raw Byte Array")
+                                    .font(.subheadline)
+                                    .fontWeight(.medium)
+                                
+                                ScrollView {
+                                    Text("[\(dg1Data.map { String($0) }.joined(separator: ", "))]")
+                                        .font(.system(.caption, design: .monospaced))
+                                        .padding()
+                                        .background(Color(.systemGray6))
+                                        .cornerRadius(8)
+                                        .frame(maxWidth: .infinity, alignment: .leading)
+                                }
+                                .frame(maxHeight: 150)
+                            }
+                            
+                            VStack(alignment: .leading, spacing: 5) {
+                                Text("Hexadecimal Representation")
+                                    .font(.subheadline)
+                                    .fontWeight(.medium)
+                                
+                                ScrollView {
+                                    Text(dg1Data.map { String(format: "%02X", $0) }.joined(separator: " "))
+                                        .font(.system(.caption, design: .monospaced))
+                                        .padding()
+                                        .background(Color(.systemGray6))
+                                        .cornerRadius(8)
+                                        .frame(maxWidth: .infinity, alignment: .leading)
+                                }
+                                .frame(maxHeight: 100)
+                            }
+                        }
+                        .padding()
+                        .background(Color.blue.opacity(0.1))
+                        .cornerRadius(12)
+                    }
+                    
+                    // SOD Raw Data
+                    if let sodData = sodData {
+                        VStack(alignment: .leading, spacing: 10) {
+                            Text("SOD Raw Data Array")
+                                .font(.headline)
+                            
+                            InfoRow(label: "Data Type", value: "Security Object Document")
+                            InfoRow(label: "Array Length", value: "\(sodData.count) bytes")
+                            
+                            VStack(alignment: .leading, spacing: 5) {
+                                Text("Raw Byte Array")
+                                    .font(.subheadline)
+                                    .fontWeight(.medium)
+                                
+                                ScrollView {
+                                    Text("[\(sodData.map { String($0) }.joined(separator: ", "))]")
+                                        .font(.system(.caption, design: .monospaced))
+                                        .padding()
+                                        .background(Color(.systemGray6))
+                                        .cornerRadius(8)
+                                        .frame(maxWidth: .infinity, alignment: .leading)
+                                }
+                                .frame(maxHeight: 150)
+                            }
+                            
+                            VStack(alignment: .leading, spacing: 5) {
+                                Text("Hexadecimal Representation")
+                                    .font(.subheadline)
+                                    .fontWeight(.medium)
+                                
+                                ScrollView {
+                                    Text(sodData.map { String(format: "%02X", $0) }.joined(separator: " "))
+                                        .font(.system(.caption, design: .monospaced))
+                                        .padding()
+                                        .background(Color(.systemGray6))
+                                        .cornerRadius(8)
+                                        .frame(maxWidth: .infinity, alignment: .leading)
+                                }
+                                .frame(maxHeight: 100)
+                            }
+                        }
+                        .padding()
+                        .background(Color.green.opacity(0.1))
+                        .cornerRadius(12)
+                    }
+                }
+                .padding()
+            }
+            .navigationTitle("Passport Data")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .navigationBarTrailing) {
+                    Button("Done") {
+                        dismiss()
+                    }
+                }
+            }
+        }
     }
 }
 
