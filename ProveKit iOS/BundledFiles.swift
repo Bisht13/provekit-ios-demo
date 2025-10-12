@@ -9,23 +9,23 @@ import Foundation
 
 // MARK: - Bundled File Configuration
 struct BundledFiles {
-    static let schemes = [
-        BundledScheme(
+    static let provers = [
+        BundledProver(
             name: "Age Check (18+)",
             description: "Prove you're over 18 without revealing your exact age",
-            schemeFile: "complete_age_check.nps",
+            proverFile: "complete_age_check.pkp",
             inputFiles: [
                 BundledInput(name: "Default Input", file: "Prover.toml", description: "Input values for age verification")
             ]
         )
-        // Add more schemes here as needed
+        // Add more provers here as needed
     ]
 }
 
-struct BundledScheme {
+struct BundledProver {
     let name: String
     let description: String
-    let schemeFile: String
+    let proverFile: String
     let inputFiles: [BundledInput]
 }
 

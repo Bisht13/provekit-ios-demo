@@ -12,7 +12,7 @@ import UniformTypeIdentifiers
 // MARK: - Main App View
 struct ProveKitDemoApp: View {
     @StateObject private var proveKit = ProveKit.shared
-    @State private var selectedScheme: BundledScheme?
+    @State private var selectedProver: BundledProver?
     @State private var selectedInput: BundledInput?
     @State private var proofResult: Data?
     @State private var isProving = false
@@ -68,25 +68,25 @@ struct ProveKitDemoApp: View {
                     .background(Color(.systemGray6))
                     .cornerRadius(12)
                     
-                    // Scheme Selection Section
+                    // Prover Selection Section
                     VStack(alignment: .leading, spacing: 15) {
-                        Text("Select Proof Scheme")
+                        Text("Select Proof Prover")
                             .font(.headline)
                         
-                        ForEach(Array(BundledFiles.schemes.enumerated()), id: \.offset) { index, scheme in
-                            SchemeCard(
-                                scheme: scheme,
-                                isSelected: selectedScheme?.name == scheme.name,
+                        ForEach(Array(BundledFiles.provers.enumerated()), id: \.offset) { index, prover in
+                            ProverCard(
+                                prover: prover,
+                                isSelected: selectedProver?.name == prover.name,
                                 onSelect: {
-                                    selectedScheme = scheme
+                                    selectedProver = prover
                                     // Auto-select input if there's only one option
-                                    if scheme.inputFiles.count == 1 {
-                                        selectedInput = scheme.inputFiles.first
-                                        addLog("📋 Selected scheme: \(scheme.name)")
-                                        addLog("📝 Auto-selected input: \(scheme.inputFiles.first?.name ?? "")")
+                                    if prover.inputFiles.count == 1 {
+                                        selectedInput = prover.inputFiles.first
+                                        addLog("📋 Selected prover: \(prover.name)")
+                                        addLog("📝 Auto-selected input: \(prover.inputFiles.first?.name ?? "")")
                                     } else {
                                         selectedInput = nil // Reset input selection for multiple options
-                                        addLog("📋 Selected scheme: \(scheme.name)")
+                                        addLog("📋 Selected prover: \(prover.name)")
                                     }
                                 }
                             )
@@ -98,16 +98,16 @@ struct ProveKitDemoApp: View {
                     .shadow(radius: 2)
                     
                     // Input Selection Section (only show if multiple inputs available)
-                    if let scheme = selectedScheme, scheme.inputFiles.count > 1 {
+                    if let prover = selectedProver, prover.inputFiles.count > 1 {
                         VStack(alignment: .leading, spacing: 15) {
                             Text("Select Input Values")
                                 .font(.headline)
                             
-                            Text("Choose input values for: \(scheme.name)")
+                            Text("Choose input values for: \(prover.name)")
                                 .font(.subheadline)
                                 .foregroundColor(.secondary)
                             
-                            ForEach(Array(scheme.inputFiles.enumerated()), id: \.offset) { index, input in
+                            ForEach(Array(prover.inputFiles.enumerated()), id: \.offset) { index, input in
                                 InputCard(
                                     input: input,
                                     isSelected: selectedInput?.name == input.name,
@@ -145,7 +145,7 @@ struct ProveKitDemoApp: View {
                     .disabled(!canGenerateProof || isProving)
                     
                     // Current Selection Summary
-                    if let scheme = selectedScheme, selectedInput != nil {
+                    if let prover = selectedProver, selectedInput != nil {
                         VStack(alignment: .leading, spacing: 8) {
                             Text("Ready to Generate Proof")
                                 .font(.headline)
@@ -154,10 +154,10 @@ struct ProveKitDemoApp: View {
                                 Image(systemName: "doc.fill")
                                     .foregroundColor(.blue)
                                 VStack(alignment: .leading) {
-                                    Text("Scheme: \(scheme.name)")
+                                    Text("Prover: \(prover.name)")
                                         .font(.subheadline)
                                         .fontWeight(.medium)
-                                    Text(scheme.schemeFile)
+                                    Text(prover.proverFile)
                                         .font(.caption)
                                         .foregroundColor(.secondary)
                                 }
@@ -177,7 +177,7 @@ struct ProveKitDemoApp: View {
                                             .foregroundColor(.secondary)
                                     }
                                     Spacer()
-                                    if scheme.inputFiles.count == 1 {
+                                    if prover.inputFiles.count == 1 {
                                         Text("Auto-selected")
                                             .font(.caption2)
                                             .padding(.horizontal, 8)
@@ -298,7 +298,7 @@ struct ProveKitDemoApp: View {
             Text(errorMessage)
         }
         .sheet(isPresented: $showingResult) {
-            ProofResultView(proofData: proofResult, scheme: selectedScheme, input: selectedInput)
+            ProofResultView(proofData: proofResult, prover: selectedProver, input: selectedInput)
         }
         .fileExporter(
             isPresented: $showingDocumentExporter,
@@ -320,7 +320,7 @@ struct ProveKitDemoApp: View {
     }
     
     private var canGenerateProof: Bool {
-        proveKit.isInitialized && selectedScheme != nil && selectedInput != nil
+        proveKit.isInitialized && selectedProver != nil && selectedInput != nil
     }
     
     private func initializeProveKit() {
@@ -328,14 +328,14 @@ struct ProveKitDemoApp: View {
         proveKit.initialize()
         if proveKit.isInitialized {
             addLog("✅ ProveKit initialized successfully")
-            addLog("📦 Found \(BundledFiles.schemes.count) bundled scheme(s)")
+            addLog("📦 Found \(BundledFiles.provers.count) bundled prover(s)")
         } else {
             addLog("❌ ProveKit initialization failed")
         }
     }
     
     private func generateProof() {
-        guard let scheme = selectedScheme,
+        guard let prover = selectedProver,
               let input = selectedInput else { return }
         
         isProving = true
@@ -347,17 +347,17 @@ struct ProveKitDemoApp: View {
                 let startTime = Date()
                 
                 // Get paths to bundled files
-                let schemePath = try BundleFileManager.getBundledFilePath(scheme.schemeFile)
+                let proverPath = try BundleFileManager.getBundledFilePath(prover.proverFile)
                 let inputPath = try BundleFileManager.getBundledFilePath(input.file)
                 
                 let proof = try proveKit.prove(
-                    schemePath: schemePath,
+                    proverPath: proverPath,
                     inputPath: inputPath
                 )
                 let duration = Date().timeIntervalSince(startTime)
                 
                 // Save proof to file
-                let savedPath = try saveProofToFile(proof: proof, schemeName: scheme.name, inputName: input.name)
+                let savedPath = try saveProofToFile(proof: proof, proverName: prover.name, inputName: input.name)
                 
                 await MainActor.run {
                     proofResult = proof
@@ -375,13 +375,13 @@ struct ProveKitDemoApp: View {
         }
     }
     
-    private func saveProofToFile(proof: Data, schemeName: String, inputName: String) throws -> String {
+    private func saveProofToFile(proof: Data, proverName: String, inputName: String) throws -> String {
         // Get the Documents directory
         let documentsPath = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
         
         // Create a filename with timestamp for JSON proof
         let timestamp = DateFormatter.fileNameFormatter.string(from: Date())
-        let filename = "\(schemeName)_\(inputName)_\(timestamp).json"
+        let filename = "\(proverName)_\(inputName)_\(timestamp).json"
         let fileURL = documentsPath.appendingPathComponent(filename)
         
         // Write the JSON proof data to file
@@ -392,10 +392,10 @@ struct ProveKitDemoApp: View {
     }
     
     private func saveToFiles(proof: Data) {
-        guard let scheme = selectedScheme, let input = selectedInput else { return }
+        guard let prover = selectedProver, let input = selectedInput else { return }
         
         let timestamp = DateFormatter.fileNameFormatter.string(from: Date())
-        let filename = "\(scheme.name)_\(input.name)_\(timestamp).json"
+        let filename = "\(prover.name)_\(input.name)_\(timestamp).json"
         
         // Create a temporary file
         let tempDir = FileManager.default.temporaryDirectory
@@ -412,10 +412,10 @@ struct ProveKitDemoApp: View {
     }
     
     private func shareProof(proof: Data) {
-        guard let scheme = selectedScheme, let input = selectedInput else { return }
+        guard let prover = selectedProver, let input = selectedInput else { return }
         
         let timestamp = DateFormatter.fileNameFormatter.string(from: Date())
-        let filename = "\(scheme.name)_\(input.name)_\(timestamp).json"
+        let filename = "\(prover.name)_\(input.name)_\(timestamp).json"
         
         // Create a temporary file for sharing
         let tempDir = FileManager.default.temporaryDirectory
@@ -453,9 +453,9 @@ struct ProveKitDemoApp: View {
     }
 }
 
-// MARK: - Scheme Card View
-struct SchemeCard: View {
-    let scheme: BundledScheme
+// MARK: - Prover Card View
+struct ProverCard: View {
+    let prover: BundledProver
     let isSelected: Bool
     let onSelect: () -> Void
     
@@ -464,12 +464,12 @@ struct SchemeCard: View {
             VStack(alignment: .leading, spacing: 8) {
                 HStack {
                     VStack(alignment: .leading, spacing: 4) {
-                        Text(scheme.name)
+                        Text(prover.name)
                             .font(.subheadline)
                             .fontWeight(.medium)
                             .foregroundColor(.primary)
                         
-                        Text(scheme.description)
+                        Text(prover.description)
                             .font(.caption)
                             .foregroundColor(.secondary)
                             .multilineTextAlignment(.leading)
@@ -491,19 +491,19 @@ struct SchemeCard: View {
                         Image(systemName: "doc.fill")
                             .font(.caption)
                             .foregroundColor(.blue)
-                        Text(scheme.schemeFile)
+                        Text(prover.proverFile)
                             .font(.caption2)
                             .foregroundColor(.secondary)
                         Spacer()
-                        if scheme.inputFiles.count > 1 {
-                            Text("\(scheme.inputFiles.count) input options")
+                        if prover.inputFiles.count > 1 {
+                            Text("\(prover.inputFiles.count) input options")
                                 .font(.caption2)
                                 .foregroundColor(.secondary)
                         }
                     }
                     
                     // Show input file info if there's only one
-                    if scheme.inputFiles.count == 1, let input = scheme.inputFiles.first {
+                    if prover.inputFiles.count == 1, let input = prover.inputFiles.first {
                         HStack {
                             Image(systemName: "doc.text.fill")
                                 .font(.caption)
@@ -589,7 +589,7 @@ struct InputCard: View {
 // MARK: - Proof Result View
 struct ProofResultView: View {
     let proofData: Data?
-    let scheme: BundledScheme?
+    let prover: BundledProver?
     let input: BundledInput?
     @Environment(\.dismiss) private var dismiss
     
@@ -603,9 +603,9 @@ struct ProofResultView: View {
                             Text("Proof Configuration")
                                 .font(.headline)
                             
-                            if let scheme = scheme {
-                                InfoRow(label: "Scheme", value: scheme.name)
-                                InfoRow(label: "Scheme File", value: scheme.schemeFile)
+                            if let prover = prover {
+                                InfoRow(label: "Prover", value: prover.name)
+                                InfoRow(label: "Prover File", value: prover.proverFile)
                             }
                             
                             if let input = input {
@@ -669,9 +669,9 @@ struct ProofResultView: View {
         
         let documentsPath = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
         let timestamp = Int(Date().timeIntervalSince1970)
-        let schemeName = scheme?.name.replacingOccurrences(of: " ", with: "_") ?? "proof"
+        let proverName = prover?.name.replacingOccurrences(of: " ", with: "_") ?? "proof"
         let inputName = input?.name.replacingOccurrences(of: " ", with: "_") ?? "input"
-            let fileName = "\(schemeName)_\(inputName)_\(timestamp).json"
+            let fileName = "\(proverName)_\(inputName)_\(timestamp).json"
         let proofURL = documentsPath.appendingPathComponent(fileName)
         
         do {
