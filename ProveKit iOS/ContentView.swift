@@ -63,6 +63,20 @@ struct ProveKitDemoApp: View {
                                 .font(.caption)
                                 .foregroundColor(.red)
                         }
+                        
+                        Divider()
+                        
+                        Toggle(isOn: $proveKit.useCustomAllocator) {
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text("Custom Allocator")
+                                    .font(.subheadline)
+                                    .fontWeight(.medium)
+                                Text(proveKit.useCustomAllocator ? "Using Swift memory manager" : "Using system allocator")
+                                    .font(.caption)
+                                    .foregroundColor(.secondary)
+                            }
+                        }
+                        .tint(.blue)
                     }
                     .padding()
                     .background(Color(.systemGray6))
@@ -349,6 +363,9 @@ struct ProveKitDemoApp: View {
                 // Get paths to bundled files
                 let proverPath = try BundleFileManager.getBundledFilePath(prover.proverFile)
                 let inputPath = try BundleFileManager.getBundledFilePath(input.file)
+
+                print("proverPath: \(proverPath)")
+                print("inputPath: \(inputPath)")
                 
                 let proof = try proveKit.prove(
                     proverPath: proverPath,

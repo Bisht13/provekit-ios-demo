@@ -28,6 +28,8 @@ extern "C"
         PK_INVALID_INPUT = 1,
         /// Failed to read scheme file
         PK_SCHEME_READ_ERROR = 2,
+        /// Failed to read witness/input file
+        PK_WITNESS_READ_ERROR = 3,
         /// Failed to generate proof
         PK_PROOF_ERROR = 4,
         /// Failed to serialize output
@@ -47,7 +49,7 @@ extern "C"
 
     /// Prove a Noir program and write the proof to a file.
     ///
-    /// @param prover_path Path to the prepared proof scheme (.nps file)
+    /// @param prover_path Path to the prepared proof scheme (.pkp file)
     /// @param input_path Path to the witness/input values (.toml file)
     /// @param out_path Path where to write the proof file (.np or .json)
     /// @return PK_SUCCESS on success, or an appropriate error code on failure
@@ -57,7 +59,7 @@ extern "C"
     ///
     /// This function is only available when the library is built with JSON support.
     ///
-    /// @param prover_path Path to the prepared proof scheme (.nps file)
+    /// @param prover_path Path to the prepared proof scheme (.pkp file)
     /// @param input_path Path to the witness/input values (.toml file)
     /// @param out_buf Output buffer to store the JSON string (must be freed with pk_free_buf)
     /// @return PK_SUCCESS on success, or an appropriate error code on failure
@@ -68,12 +70,15 @@ extern "C"
     /// @param buf The buffer to free
     void pk_free_buf(PKBuf buf);
 
-    /// Get the last error message as a C string.
+    /// Set custom allocator functions for memory management.
     ///
-    /// @return A null-terminated C string containing the last error message,
-    ///         or NULL if no error occurred. The returned string is static and
-    ///         does not need to be freed.
-    const char *pk_last_error(void);
+    /// When set, all allocations will be delegated to the provided functions.
+    /// Pass NULL for both to use the system allocator (default).
+    ///
+    /// @param alloc_fn Function to allocate memory (size, align) -> ptr, or NULL
+    /// @param dealloc_fn Function to deallocate memory (ptr, size, align), or NULL
+    void pk_set_allocator(void *(*_Nullable alloc_fn)(size_t size, size_t align),
+                          void (*_Nullable dealloc_fn)(void *ptr, size_t size, size_t align));
 
 #ifdef __cplusplus
 }
